@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Заполнение заявления</title>
+    <style>
+        body { font-family: Arial; max-width: 500px; margin: 50px auto; padding: 20px; }
+        input { width: 100%; padding: 8px; margin: 10px 0; }
+        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h2>Заполните заявление</h2>
+    <form id="applicationForm">
+        <label>ФИО полностью:</label>
+        <input type="text" id="fio" required>
+        
+        <button type="button" onclick="fillPDF()">Скачать заполненное заявление</button>
+    </form>
+
+    <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <script>
+        async function fillPDF() {
+            const fio = document.getElementById('fio').value;
+            if (!fio) return alert('Введите ФИО');
+            
+            // Загружаем шаблон PDF
+            const templateUrl = 'template.pdf'; // путь к вашему шаблону
+            const templateBytes = await fetch(templateUrl).then(res => res.arrayBuffer());
+            
+            // Заполняем PDF
+            const { PDFDocument } = PDFLib;
+            const pdfDoc = await PDFDocument.load(templateBytes);
+
+            // Подключаем шрифт с поддержкой кириллицы (файл должен лежать рядом с HTML)
+            const fontBytes = await fetch('Roboto-Regular.ttf').then(res => res.arrayBuffer());
+            const customFont = await pdfDoc.embedFont(fontBytes);
+
+            const form = pdfDoc.getForm();
+
+            // Логируем имена всех полей формы, чтобы убедиться, что поле 'fio' существует
+            const fields = form.getFields();
+            const fieldNames = fields.map(f => f.getName());
+            console.log('PDF form fields:', fieldNames);
+
+            const fioField = fields.find(f => f.getName() === 'fio');
+
+            if (fioField) {
+                // Обновляем внешний вид полей, чтобы использовать наш шрифт
+                form.updateFieldAppearances(customFont);
+
+                fioField.setText(fio);
+                form.flatten(); // делает текст нередактируемым
+            } else {
+                // Если поля формы с именем 'fio' нет, выводим текст напрямую на страницу
+                const [firstPage] = pdfDoc.getPages();
+                firstPage.drawText(fio, {
+                    x: 100,
+                    y: 500,
+                    size: 12,
+                    font: customFont,
+                });
+            }
+            
+            // Сохраняем
+            const pdfBytes = await pdfDoc.save();
+            
+            // Скачиваем
+            const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'zayavlenie.pdf';
+            link.click();
+        }
+    </script>
+</body>
+</html>
